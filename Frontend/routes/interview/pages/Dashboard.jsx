@@ -1,24 +1,28 @@
-import React from 'react'
-import { useState, useEffect } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import {  useContext } from 'react'
-import { AuthContext } from '../../../services/auth.context'
+import { Search, Trash2, FileText, TrendingUp, Award, Calendar } from 'lucide-react'
+import LoadingSpinner from '../../../src/components/LoadingSpinner'
+import EmptyState from '../../../src/components/EmptyState'
+
 const Dashboard = () => {
-  const { setUser } = useContext(AuthContext) 
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState('date_desc')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
   const navigate = useNavigate()
 
   useEffect(() => {
     const fetchReports = async () => {
       try {
         setLoading(true)
-        const res = await axios.get("http://localhost:3000/api/interview/reports", { withCredentials: true })
+        const res = await axios.get('/api/interview/reports', { withCredentials: true })
         setReports(res.data.report || [])
       } catch (err) {
-        setError("Failed to fetch reports")
+        setError('Failed to fetch reports')
         console.log(err)
       } finally {
         setLoading(false)
@@ -27,79 +31,239 @@ const Dashboard = () => {
     fetchReports()
   }, [])
 
-  const handleLogout = async () => {
-    await axios.get("http://localhost:3000/api/auth/logout", {}, { withCredentials: true })
-    setUser(null)
-    navigate("/login")
+  const handleDelete = async (id) => {
+    try {
+      setDeletingId(id)
+      await axios.delete(`/api/interview/report/${id}`, { withCredentials: true })
+      setReports((prev) => prev.filter((r) => r.sno !== id))
+      setConfirmDeleteId(null)
+    } catch (err) {
+      console.log(err)
+      setError('Failed to delete report')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
+  const stats = useMemo(() => {
+    const total = reports.length
+    if (total === 0) {
+      return { total: 0, avg: 0, best: 0, latest: '—' }
+    }
+    const scores = reports.map((r) => Number(r.matchScore || 0))
+    const avg = Math.round(scores.reduce((a, b) => a + b, 0) / total)
+    const best = Math.max(...scores)
+    const dated = reports
+      .map((r) => (r.createdAt ? new Date(r.createdAt) : null))
+      .filter((d) => d && !Number.isNaN(d.getTime()))
+      .sort((a, b) => b - a)
+    const latest = dated.length > 0 ? dated[0].toLocaleDateString() : '—'
+    return { total, avg, best, latest }
+  }, [reports])
+
+  const filteredReports = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const list = reports.filter((r) => {
+      if (!q) return true
+      return (
+        (r.jobDesciption || '').toLowerCase().includes(q) ||
+        (r.selfDescription || '').toLowerCase().includes(q)
+      )
+    })
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'score_desc') return (b.matchScore || 0) - (a.matchScore || 0)
+      if (sortBy === 'score_asc') return (a.matchScore || 0) - (b.matchScore || 0)
+      const da = a.createdAt ? new Date(a.createdAt).getTime() : 0
+      const db = b.createdAt ? new Date(b.createdAt).getTime() : 0
+      if (sortBy === 'date_asc') return da - db
+      return db - da
+    })
+  }, [reports, search, sortBy])
+
   const scoreColor = (score) => {
-    if (score >= 75) return 'text-green-400'
-    if (score >= 40) return 'text-yellow-400'
+    if (score >= 75) return 'text-emerald-400'
+    if (score >= 40) return 'text-amber-400'
     return 'text-red-400'
   }
 
-  if (loading) return <p className='text-amber-50 text-center mt-20 text-xl'>Loading....</p>
-  if (error) return <p className='text-red-400 text-center mt-20 text-xl'>{error}</p>
+  const barColor = (score) => {
+    if (score >= 75) return 'bg-emerald-500'
+    if (score >= 40) return 'bg-amber-500'
+    return 'bg-red-500'
+  }
 
-  
+  if (loading) return <LoadingSpinner fullPage label="Loading your reports..." />
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto w-full px-4 py-12">
+        <p className="text-red-400 text-center text-lg">{error}</p>
+      </div>
+    )
+  }
+
   return (
-  <div className='min-h-screen p-10 text-amber-50 flex flex-col w-full' style={{ width: '100vw', minHeight: '100vh', padding: '2.5rem' }}>
-
-    {/* Header */}
-    <div className='flex justify-between items-center mb-2 w-full'>
-      <h1 className='text-3xl font-bold'>My Interview Reports</h1>
-      <button
-        onClick={() => navigate("/resumeupload")}
-        className='bg-orange-600 text-white px-5 py-3 rounded-2xl text-base font-semibold'
-      >
-        Analyse New Resume →
-      </button>
-    </div>
-
-    <div className='border-b-2 border-amber-50 w-full mb-8' />
-    
-    {reports.length === 0 && (
-      <p className='text-center opacity-40 text-xl mt-32'>
-        No reports yet. Upload a resume to get started!
-      </p>
-    )}
-
-    <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 w-full'>
-      {reports.map(r => (
-        <div
-          key={r.sno}
-          onClick={() => navigate(`/interview/${r.sno}/technicalQuestions`)}
-          className='glass p-6 rounded-2xl cursor-pointer hover:border-white/30 transition-all'
-        >
-          <p className='text-xl font-bold text-amber-50 mb-1'>{r.jobDesciption}</p>
-          <p className='text-base opacity-60 mb-4'>{r.selfDescription}</p>
-          <div className='flex justify-between items-center border-t border-white/10 pt-3'>
-            <div>
-              <p className='text-xs opacity-60 tracking-widest'>MATCH SCORE</p>
-              <p className={`text-xl font-bold ${scoreColor(r.matchScore)}`}>
-                {r.matchScore}%
-              </p>
-            </div>
-            <span className='opacity-40 text-xl'>→</span>
-          </div>
+    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-zinc-100">My Interview Reports</h1>
+          <p className="text-sm text-zinc-400 mt-1">Track your resume match scores and interview prep plans.</p>
         </div>
-      ))}
+        <button
+          type="button"
+          onClick={() => navigate('/resumeupload')}
+          className="btn-primary self-start sm:self-auto"
+        >
+          Analyse New Resume →
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="glass rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-zinc-400">Total Reports</p>
+            <p className="text-2xl font-bold text-white mt-1">{stats.total}</p>
+          </div>
+          <FileText size={20} className="text-orange-400" />
+        </div>
+        <div className="glass rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-zinc-400">Average Score</p>
+            <p className="text-2xl font-bold text-white mt-1">{stats.avg}%</p>
+          </div>
+          <TrendingUp size={20} className="text-orange-400" />
+        </div>
+        <div className="glass rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-zinc-400">Best Score</p>
+            <p className="text-2xl font-bold text-white mt-1">{stats.best}%</p>
+          </div>
+          <Award size={20} className="text-emerald-400" />
+        </div>
+        <div className="glass rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-zinc-400">Latest Analysis</p>
+            <p className="text-lg font-semibold text-white mt-1">{stats.latest}</p>
+          </div>
+          <Calendar size={20} className="text-zinc-400" />
+        </div>
+      </div>
+
+      {reports.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by job description or profile..."
+              className="glass-input w-full rounded-xl pl-10 pr-4 py-2.5 text-sm"
+            />
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="glass-input rounded-xl px-4 py-2.5 text-sm bg-zinc-900"
+          >
+            <option value="date_desc">Newest First</option>
+            <option value="date_asc">Oldest First</option>
+            <option value="score_desc">Highest Score</option>
+            <option value="score_asc">Lowest Score</option>
+          </select>
+        </div>
+      )}
+
+      {reports.length === 0 ? (
+        <EmptyState
+          title="No reports yet"
+          description="Upload your resume and target job description to generate your first interview plan."
+          actionLabel="Analyse New Resume"
+          actionTo="/resumeupload"
+        />
+      ) : filteredReports.length === 0 ? (
+        <EmptyState
+          title="No matching reports"
+          description="Try clearing your search filter."
+          actionLabel="Clear Search"
+          onAction={() => setSearch('')}
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredReports.map((r) => (
+            <div
+              key={r.sno}
+              onClick={() => navigate(`/interview/${r.sno}/overview`)}
+              className="glass p-5 rounded-2xl cursor-pointer hover:border-white/25 transition-all flex flex-col justify-between gap-4"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-base font-semibold text-zinc-100 line-clamp-2">
+                    {r.jobDesciption}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setConfirmDeleteId(r.sno)
+                    }}
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 shrink-0"
+                    title="Delete report"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <p className="text-sm text-zinc-400 mt-2 line-clamp-2">{r.selfDescription}</p>
+              </div>
+
+              {confirmDeleteId === r.sno ? (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-red-500/10 border border-red-500/25 rounded-xl p-3 flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs text-red-200">Delete this report?</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingId === r.sno}
+                      onClick={() => handleDelete(r.sno)}
+                      className="btn-danger !py-1 !px-2.5 text-xs"
+                    >
+                      {deletingId === r.sno ? 'Deleting...' : 'Confirm'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="btn-secondary !py-1 !px-2.5 text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-t border-white/10 pt-3 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs uppercase tracking-wider text-zinc-400">
+                      Match Score
+                    </span>
+                    <span className={`text-lg font-bold ${scoreColor(r.matchScore)}`}>
+                      {r.matchScore}%
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${barColor(r.matchScore)} rounded-full transition-all`}
+                      style={{ width: `${Math.min(100, Math.max(0, r.matchScore || 0))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
-
-    <div className='flex-1' />
-
-    <div className='border-t border-white/10 pt-4 mt-8 flex justify-end w-full'>
-      <button
-        onClick={handleLogout}
-        className='text-red-400/70 hover:text-red-400 text-base transition-all'
-      >
-        Logout
-      </button>
-    </div>
-
-  </div>
-)
+  )
 }
 
 export default Dashboard

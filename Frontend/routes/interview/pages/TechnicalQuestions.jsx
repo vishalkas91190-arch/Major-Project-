@@ -2,16 +2,19 @@ import React from 'react'
 import { useContext } from 'react'
 import { InterviewContext } from './Interviewcontext.jsx'
 
+import LoadingSpinner from '../../../src/components/LoadingSpinner'
+import EmptyState from '../../../src/components/EmptyState'
+
 const TechnicalQuestions = () => {
 
   const { report, loading } = useContext(InterviewContext)
 
   if (loading) {
-    return <p>Loading....</p>
+    return <LoadingSpinner label="Loading technical questions..." />
   }
 
   if (!report) {
-    return <p>Report not found</p>
+    return <EmptyState title="Report not found" actionLabel="Back to Dashboard" actionTo="/dashboard" />
   }
 
   return (

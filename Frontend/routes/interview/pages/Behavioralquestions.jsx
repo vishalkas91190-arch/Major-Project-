@@ -1,8 +1,13 @@
 import React from 'react'
 import { useContext } from 'react'
 import { InterviewContext } from './Interviewcontext.jsx'
+import LoadingSpinner from '../../../src/components/LoadingSpinner'
+import EmptyState from '../../../src/components/EmptyState'
+
 const Behavioralquestions = () => {
   const {report,loading}=useContext(InterviewContext)
+  if (loading) return <LoadingSpinner label="Loading behavioral questions..." />
+  if (!report) return <EmptyState title="Report not found" actionLabel="Back to Dashboard" actionTo="/dashboard" />
   return (
     <div>
       <div className='flex flex-col gap-5' >

@@ -10,54 +10,65 @@ import 'ldrs/react/LineSpinner.css'
 const Resumeupload = () => {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
 
   async function handleSubmit(e) {
     e.preventDefault()
     try {
       setLoading(true)
+      setError("")
       const formData = new FormData(e.target)
-      const response = await axios.post("http://localhost:3000/api/interview/", formData, {
+      const response = await axios.post("/api/interview/", formData, {
         withCredentials: true
       })
       console.log(response.data)
-      navigate(`/interview/${response.data.reportId}/technicalQuestions`)
+      navigate(`/interview/${response.data.reportId}/overview`)
     } catch (err) {
-      console.log(err)
+      const detail = err.response?.data?.detail
+      const msg = (typeof detail === "string" ? detail : detail?.message) || err.response?.data?.message || err.message || "Failed to analyse resume"
+      console.log(msg)
+      setError(msg)
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <motion.div className='h-screen flex justify-center items-center flex-col'>
-      <h1 className='text-4xl mb-4 text-amber-50 font-bold'>
-        Create Your Custom <span className='text-orange-600'>Interview Plan</span>
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className='flex-1 flex justify-center items-center flex-col max-w-6xl mx-auto w-full px-4 sm:px-6 py-8'
+    >
+      <h1 className='text-3xl sm:text-4xl mb-3 text-zinc-100 font-bold text-center'>
+        Create Your Custom <span className='text-orange-500'>Interview Plan</span>
       </h1>
-      <p className='text-gray-400 opacity-55'>Let our AI analyse the job requirements and your unique profile to</p>
-      <p className='text-gray-400 opacity-55 mb-5'>build a winning stratergy</p>
+      <p className='text-zinc-400 text-center text-sm sm:text-base'>
+        Let our AI analyse the job requirements and your unique profile to build a winning strategy.
+      </p>
+      {error && <p className='text-red-400 text-sm my-3 text-center max-w-xl bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2'>{error}</p>}
 
-      <form onSubmit={handleSubmit} className='text-white glass p-8 gap-6 max-w-6xl w-full rounded-2xl flex flex-col h-[70%]'>
+      <form onSubmit={handleSubmit} className='text-white glass p-6 sm:p-8 gap-6 w-full rounded-2xl flex flex-col mt-6'>
 
-        <div className='flex gap-6 flex-1'>
-          <div className='w-1/2 gap-3 flex flex-col overflow-hidden'>
+        <div className='flex flex-col lg:flex-row gap-6 flex-1'>
+          <div className='w-full lg:w-1/2 gap-3 flex flex-col'>
             <div className='flex gap-2 items-center'>
-              <SquareMousePointer size={18} />
+              <SquareMousePointer size={18} className='text-orange-400' />
               <p className='font-semibold'>Target Job Description</p>
             </div>
             <textarea
-              className='glass-input rounded-xl resize-none placeholder-gray-400 outline-0 flex-1 min-h-full px-2 py-3 mt-2'
+              className='glass-input rounded-xl resize-none placeholder-zinc-400 outline-0 flex-1 min-h-[220px] px-3 py-3'
               name="jobdescription" required
               placeholder="e.g. Full Stack Developer at a startup..."
             />
           </div>
 
-          <div className='flex flex-col w-1/2 gap-3'>
+          <div className='flex flex-col w-full lg:w-1/2 gap-4'>
             <div className='flex gap-2 items-center'>
-              <User size={18} />
+              <User size={18} className='text-orange-400' />
               <p className='font-semibold'>Your Profile</p>
             </div>
             <div>
-              <label className='text-sm opacity-70' htmlFor='resume'>Upload Resume(PDF)</label>
+              <label className='text-sm text-zinc-300' htmlFor='resume'>Upload Resume (PDF)</label>
               <input
                 className='glass-input w-full rounded-xl outline-0 px-3 py-2 mt-1'
                 type='file' required
@@ -66,9 +77,9 @@ const Resumeupload = () => {
               />
             </div>
             <div className='flex flex-col flex-1 gap-1'>
-              <label className='text-sm opacity-70' htmlFor='selfdescription'>Quick Self Description</label>
+              <label className='text-sm text-zinc-300' htmlFor='selfdescription'>Quick Self Description</label>
               <textarea
-                className='glass-input rounded-xl flex-1 px-3 py-2 resize-none outline-0'
+                className='glass-input rounded-xl flex-1 min-h-[140px] px-3 py-2 resize-none outline-0'
                 name="selfdescription" required
                 placeholder="e.g. I am a 2nd year CS student with React experience..."
               />
